@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICO 講師後台</title>
+<style>
+:root{color-scheme:light dark}body{margin:0 auto;max-width:640px;padding:16px;font:16px/1.6 system-ui,sans-serif}
+input,button{font:inherit;padding:8px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #8888;padding:6px;text-align:left}
+meter{width:100%;height:18px}
+</style></head><body>
+<h1>PICO 講師後台</h1>
+<input type="password" id="key" placeholder="講師密碼"> <button id="load">查看／更新</button>
+<p id="msg"></p><div id="out"></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbxYuv7g-mIiGkPPlGcH59v5l4YCBBW38MZ86J02IsWOCUQzziuFnwJNw3PQuws13JCD8g/exec';  // 與 index.html 相同的網址
+const $=id=>document.getElementById(id),K=['P','I','C','O'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const table=a=>'<table>'+a.map((r,i)=>'<tr>'+r.map(v=>i?`<td>${v}</td>`:`<th>${v}</th>`).join('')+'</tr>').join('')+'</table>';
+$('load').onclick=async()=>{
+ $('msg').textContent='讀取中…';
+ try{
+  const {rows}=await (await fetch(API,{method:'POST',body:JSON.stringify({key:$('key').value})})).json();
+  if(!rows){$('msg').textContent='密碼錯誤，或 Code.gs 尚未設定密碼。';return}
+  if(!rows.length){$('msg').textContent='還沒有作答資料。';$('out').innerHTML='';return}
+  const N=rows.length,rate=list=>Math.round(list.reduce((s,i)=>s+rows.reduce((t,r)=>t+Number(r[i+2]),0),0)/(N*list.length)*100);
+  const all=[...Array(16).keys()];
+  $('msg').textContent=`作答 ${N} 筆，整體答對率 ${rate(all)}%`;
+  $('out').innerHTML='<h2>P、I、C、O 答對率</h2>'+K.map((k,j)=>{const p=rate([0,1,2,3].map(q=>q*4+j));return `<div>${k}：${p}%</div><meter max="100" value="${p}"></meter>`}).join('')
+  +'<h2>各關答對率</h2>'+table([['關卡',...K],...[0,1,2,3].map(q=>[q+1,...K.map((k,j)=>rate([q*4+j])+'%')])])
+  +'<h2>各組成績</h2>'+table([['代號','得分','答對率'],...rows.map(r=>[esc(r[0]),Number(r[1])+'/16',Math.round(r[1]/16*100)+'%'])]);
+ }catch(e){$('msg').textContent='讀取失敗，請檢查 API 網址與部署的存取權。'}
+};
+</script></body></html>

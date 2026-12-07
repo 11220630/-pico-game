@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICO 臨床挑戰</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef4f4;--card:#fff;--ink:#12333a;--main:#08727c;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1d20;--card:#172c30;--ink:#e3f1f2;--main:#55c4cc;--on:#06282c}}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+fieldset,.box{background:var(--card);border:1px solid #8aa;border-radius:10px;margin:12px 0;padding:12px}
+label{display:block;padding:4px 0}button,input[type=text]{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #8aa}
+button{background:var(--main);color:var(--on);cursor:pointer}
+</style></head><body><button id="music" type="button">♪ 播放音樂</button><main id="app"></main>
+<script>
+const API='https://script.google.com/macros/s/AKfycbxYuv7g-mIiGkPPlGcH59v5l4YCBBW38MZ86J02IsWOCUQzziuFnwJNw3PQuws13JCD8g/exec';  // 貼上 Apps Script 網頁應用程式網址
+const K=['P','I','C','O'];
+// 每個陣列第一個是正解，畫面上會隨機排列
+const Q=[
+{s:'呼吸照護中心本月有 3 例呼吸器相關肺炎。李先生 76 歲，有糖尿病，經口插管中。學姊說有一種可抽吸聲門下分泌物的氣管內管，但單價較高。',
+a:[['經氣管內管使用呼吸器的成人','76 歲糖尿病男性','所有呼吸照護中心病人'],['使用可聲門下抽吸的氣管內管','每 2 小時口腔抽痰','降低肺炎發生'],['使用一般氣管內管','不使用呼吸器','採購成本較低'],['呼吸器相關肺炎發生率','氣管內管單價','抽出的分泌物量']],
+why:'P 要抓影響結果的共同特徵，不是照抄單一病人的年齡與病史。'},
+{s:'陳伯伯 COPD 急性惡化，今年第三次住院，明天出院。他愛看電視、不愛出門。團隊想知道出院後參加肺復原運動，能否讓他少回來住院。',
+a:[['急性惡化後出院的 COPD 病人','所有慢性病老人','不愛出門的男性'],['出院後肺復原運動','住院中給氧','衛教看電視時坐直'],['常規出院照護','住院前的自己','沒有 COPD 的人'],['90 天內再住院率','病人是否喜歡運動','出院當天血氧']],
+why:'O 要可測量、有時間點，且回應原本的疑問（少回來住院）。'},
+{s:'查房時醫師提到：許多高齡住院病人一直吃氫離子幫浦抑制劑（PPI）預防胃出血，會不會反而容易得肺炎？',
+a:[['高齡住院病人','胃出血病人','肺炎病人'],['使用 PPI','使用抗生素','預防胃出血'],['未使用 PPI','健康年輕人','肺炎痊癒者'],['院內肺炎發生率','胃出血發生率','PPI 費用']],
+why:'I 也可以是「暴露」（病人接觸到的因素）。原用藥目的（防出血）不是本題的 O。'},
+{s:'病人拔管後想喝水。床邊飲水測試很快，纖維內視鏡吞嚥檢查（FEES）較準但要排程。護理師想知道飲水測試能不能抓出吸入風險。',
+a:[['拔管後的成人病人','插管中的病人','想喝水的所有人'],['床邊飲水測試','纖維內視鏡吞嚥檢查','禁食 24 小時'],['纖維內視鏡吞嚥檢查','不做任何檢查','胸部聽診衛教'],['偵測吸入的敏感度與特異度','病人喝水量','檢查排程天數']],
+why:'評估檢查工具時，I 是待評估的工具，C 是黃金標準。'}];
+const app=document.getElementById('app');
+let items=[],who='',n=0,sub=[0,0,0,0];
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function home(){
+ app.innerHTML='<h1>PICO 臨床挑戰</h1><div class="box">P 病人／問題（誰）<br>I 介入或暴露（做什麼）<br>C 比較對象（跟誰比）<br>O 結果（看什麼）</div><p>情境裡藏有干擾資訊。共 4 關、16 分。</p><input type="text" id="who" maxlength="20" placeholder="組別或代號"> <button id="go">開始</button><p>代號與成績會傳給講師。</p>';
+ go.onclick=()=>{who=document.getElementById('who').value.trim();if(who){n=0;sub=[0,0,0,0];items=[];level()}};
+}
+function level(){
+ const q=Q[n];
+ app.innerHTML=`<p>第 ${n+1} 關／4</p><div class="box">${q.s}</div><form>`+q.a.map((o,i)=>`<fieldset><legend>${K[i]}</legend>`+[...o.keys()].sort(()=>Math.random()-.5).map(j=>`<label><input type="radio" name="f${i}" value="${j}" required> ${o[j]}</label>`).join('')+'<b></b></fieldset>').join('')+'<button>送出本關</button></form>';
+ const f=app.querySelector('form');
+ f.onsubmit=e=>{e.preventDefault();
+  f.querySelectorAll('fieldset').forEach((s,i)=>{const ok=s.querySelector(':checked').value==='0';if(ok)sub[i]++;items[n*4+i]=ok?1:0;s.querySelector('b').textContent=ok?'✓ 正確':'✗ 正解：'+q.a[i][0];s.disabled=true});
+  f.querySelector('button').remove();
+  app.insertAdjacentHTML('beforeend',`<div class="box">${q.why}</div><button id="next">${n<3?'下一關':'看成績'}</button>`);
+  next.onclick=()=>{n++;n<4?level():end();scrollTo(0,0)};
+ };
+ scrollTo(0,0);
+}
+async function end(){
+ const score=sub.reduce((a,b)=>a+b);
+ app.innerHTML=`<h1>${esc(who)}：${score} / 16</h1><p id="st">傳送中…</p>`;
+ const st=document.getElementById('st');
+ if(!API){st.textContent='尚未設定後台網址，成績未傳送。';return}
+ try{await fetch(API,{method:'POST',mode:'no-cors',body:JSON.stringify({who,items})});st.textContent='已傳送（請向講師確認有收到）。'}
+ catch(e){st.textContent='傳送失敗，請將分數告訴講師。'}
+}
+
+// 舒緩背景音樂：由瀏覽器即時合成，不需音檔
+let ac,timer,step=0;
+const CHORDS=[[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]];
+function chord(){
+ const t=ac.currentTime;
+ CHORDS[step++%4].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;
+  g.gain.setValueAtTime(0,t+i*.4);g.gain.linearRampToValueAtTime(.05,t+i*.4+1.5);g.gain.linearRampToValueAtTime(0,t+6);
+  o.connect(g).connect(ac.destination);o.start(t+i*.4);o.stop(t+6)});
+}
+document.getElementById('music').onclick=function(){
+ if(timer){clearInterval(timer);timer=null;ac.close();this.textContent='♪ 播放音樂';return}
+ ac=new AudioContext();ac.resume();chord();timer=setInterval(chord,5000);this.textContent='♪ 關閉音樂';
+};
+home();
+</script></body></html>
